@@ -171,6 +171,27 @@ test('number formats: text around the number stays (1.2K, 3 items, USD 1,234), s
   assert.equal(formatNumber(0.25, '0.0%'), '25.0%');
 });
 
+test('number formats: text between the digits shows (Social Security number, ZIP+4, phone number)', () => {
+  assert.equal(formatNumber(123456789, '000-00-0000'), '123-45-6789');
+  assert.equal(formatNumber(12, '000-00-0000'), '000-00-0012');
+  assert.equal(formatNumber(123456789, '00000-0000'), '12345-6789');
+  assert.equal(formatNumber(5551234567, '(000) 000-0000'), '(555) 123-4567');
+  assert.equal(formatNumber(5551234567, '(###) ###-####'), '(555) 123-4567');
+  assert.equal(formatNumber(5551234, '###-####'), '555-1234');
+  // As LibreOffice shows them: a # with no digit left shows nothing, the text always; digits beyond the pattern stay
+  // in front.
+  assert.equal(formatNumber(1234, '###-####'), '-1234');
+  assert.equal(formatNumber(1234567890, '00000-0000'), '123456-7890');
+  assert.equal(formatNumber(12, '#"x"#'), '1x2');
+  assert.equal(formatNumber(7, '0 0 0'), '0 0 7');
+  // A minus is written before a negative number, not for the dashes inside it; brackets that are text stay.
+  assert.equal(formatNumber(-123456789, '000-00-0000'), '-123-45-6789');
+  assert.equal(formatNumber(-5551234567, '(000) 000-0000;-(000) 000-0000'), '-(555) 123-4567');
+  assert.equal(formatNumber(-5551234567, '(000) 000-0000;(000) 000-0000'), '(555) 123-4567');
+  assert.equal(formatNumber(5, '(0)'), '(5)');
+  assert.equal(formatNumber(-1234.5, '"$"#,##0.00;\\("$"#,##0.00\\)'), '($1,234.50)', 'a negative section in brackets still wraps');
+});
+
 test('number formats: a section without digits shows its own text (Accounting zero is "$ -", not "0 $")', () => {
   const usd = '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)';
   assert.equal(formatNumber(1234.5, usd), '$1,234.50');
