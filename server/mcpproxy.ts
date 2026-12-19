@@ -307,6 +307,9 @@ export function keychainAuth(name: string, url: string): OAuthClientProvider {
     return e;
   };
   const redirect = () => redirectUri ?? 'http://localhost/callback';
+  // A refresh token the provider refused for good (invalid_grant): the SDK drops it (invalidateCredentials) and tries
+  // again, which then ends in redirectToAuthorization: the call says to sign in again. A new sign-in brings another.
+  let refused: string | null = null;
   return {
     get redirectUrl() {
       return redirect();
@@ -324,7 +327,7 @@ export function keychainAuth(name: string, url: string): OAuthClientProvider {
       return {
         access_token: e.accessToken,
         token_type: 'Bearer',
-        ...(e.refreshToken ? { refresh_token: e.refreshToken } : {}),
+        ...(e.refreshToken && e.refreshToken !== refused ? { refresh_token: e.refreshToken } : {}),
         ...(e.expiresAt ? { expires_in: Math.max(0, Math.round((e.expiresAt - Date.now()) / 1000)) } : {}),
       };
     },
@@ -345,6 +348,9 @@ export function keychainAuth(name: string, url: string): OAuthClientProvider {
     },
     redirectToAuthorization() {
       throw new Error(isServer() ? `${name} needs a new login on the server: in Dreamshift ⇧M → Sign in to a connector, pick ${name}.` : `${name} needs a new login on the Mac: open Claude Code there, run /mcp and pick ${name}.`);
+    },
+    async invalidateCredentials(scope) {
+      if (scope === 'all' || scope === 'tokens') refused = (await entry())?.refreshToken ?? null;
     },
     saveCodeVerifier() {},
     codeVerifier() {
