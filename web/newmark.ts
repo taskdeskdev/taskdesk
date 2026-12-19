@@ -3,19 +3,19 @@
  *  the person left the task or hid the window); the divider sits above the first item after it that is not the
  *  person's own, and stays put while the chat is open. Pure parts; tested in newmark.test.ts. */
 
-type Ev = { id: string; at?: number; kind: string; by?: string; hidden?: unknown };
+type Ev = { id: string; at?: number; kind: string; by?: string; person?: string; hidden?: unknown };
 type ItemLike = { type: string; ev?: Ev; tools?: Ev[]; items?: ItemLike[] };
 
 const first = (it: ItemLike): Ev | undefined => it.ev ?? it.tools?.[0] ?? (it.items?.[0] ? first(it.items[0]) : undefined);
-const own = (e: Ev) => e.kind === "user" && (!e.by || e.by === "person");
+const own = (e: Ev, person?: string | null) => e.kind === "user" && (!e.by || e.by === "person") && (!person || !e.person || e.person === person);
 
 /** Index of the item the divider goes above, or -1: no time saved yet (first visit), nothing new, or only the
  *  person's own messages came after it. */
-export function newMarkIndex(items: ItemLike[], seenAt: number | null | undefined): number {
+export function newMarkIndex(items: ItemLike[], seenAt: number | null | undefined, person?: string | null): number {
   if (seenAt == null) return -1;
   return items.findIndex((it) => {
     const e = first(it);
-    return !!e && (e.at ?? 0) > seenAt && !own(e);
+    return !!e && (e.at ?? 0) > seenAt && !own(e, person);
   });
 }
 
