@@ -818,7 +818,19 @@ if [ "${SHOTS_ONLY:-}" = models ]; then model_shots; kill %1 2>/dev/null || true
 # SHOTS_ONLY=connect: Settings › Connectors with Connect a service (the in-app demo's catalog).
 if [ "${SHOTS_ONLY:-}" = connect ]; then
   shot 91-connect-service 12 -demoApp 1 -demoLogins 1
-  kill %1 2>/dev/null || true
+  # The catalog (ConnectorCatalogView.swift): Featured, search, filter chips and results; its outside sources behind
+  # Show N more; an entry's sheet with the key form (from the publisher), and one from an outside source.
+  shot 91b-connect-catalog 14 -demoApp 1 -demoLogins 1 -demoCatalog 1
+  shot 91c-connect-search 14 -demoApp 1 -demoLogins 1 -demoCatalogSearch e
+  shot 91d-connect-detail 14 -demoApp 1 -demoLogins 1 -demoCatalogEntry com.example.maps/maps
+  shot 91e-connect-detail-registry 14 -demoApp 1 -demoLogins 1 -demoCatalogSearch notes -demoCatalogEntry io.github.someone/notes
+  shot 91f-connect-team-form 14 -demoApp 1 -demoLogins 1 -demoCatalogEntry crm
+  # A Dreamshift for one person: the catalog under the per-person line; Connect answers the kit's sign-in command.
+  shot 91g-connect-single-user 14 -demoApp 1 -demoLogins 1 -demoSingleUser 1 -demoConnect notion
+  # Stop the server and wait until it is gone: the German shots start their own on the same port right after.
+  kill "$server_pid" 2>/dev/null || true
+  for _ in $(seq 1 30); do kill -0 "$server_pid" 2>/dev/null || break; sleep 1; done
+  kill -9 "$server_pid" 2>/dev/null || true
   exit 0
 fi
 # SHOTS_ONLY=lists: Settings lists with icon columns (in-app demo).
