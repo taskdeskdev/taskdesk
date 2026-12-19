@@ -26,3 +26,15 @@ test("seenNow keeps the newest event time", () => {
   assert.equal(seenNow([], 7), 7);
   assert.equal(seenNow(undefined, null), null);
 });
+
+test("a teammate's message gets a New divider, but the viewer's and old anonymous messages do not", () => {
+  const shared = [
+    { type: 'event', ev: { id: 'legacy', kind: 'user', by: 'person', at: 20 } },
+    { type: 'event', ev: { id: 'own', kind: 'user', by: 'person', person: 'alex', at: 30 } },
+    { type: 'event', ev: { id: 'other', kind: 'user', by: 'person', person: 'bea', at: 40 } },
+  ];
+  assert.equal(newMarkIndex(shared, 10, 'alex'), 2);
+  assert.equal(newMarkIndex(shared, 10, 'bea'), 1);
+  assert.equal(newMarkIndex(shared.slice(0, 2), 10, 'alex'), -1);
+  assert.equal(newMarkIndex(shared, 10), -1);
+});
