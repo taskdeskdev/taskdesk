@@ -151,7 +151,7 @@ export const SETUP_ITEMS: SetupItem[] = [
       label: 'Show steps',
       steps: [
         `Download the desktop app for your computer: ${DESKTOP_DOWNLOADS}. It updates itself.`,
-        'With a server: on the first start paste your server\'s invite link (taskdesk://join?…; a new one: Settings › Environments › Add › Add computer, C; on a Mac the welcome tour\'s first screen, "I already have a server › Dreamshift is already on it", or File › Server › Add Server…).',
+        'With a server: on the first start paste your server\'s invite link (taskdesk://join?…; a new one: Settings › Environments › Add › Add computer, C; the app\'s first screen, "I already have a server › Dreamshift is already installed on my server", or File › Server › Add Server…).',
         'The item ticks itself the first time the app opens Dreamshift.',
       ],
     },
@@ -325,7 +325,7 @@ export const SETUP_ITEMS: SetupItem[] = [
       label: 'Open Your computer',
       steps: [
         `Install the desktop app on the computer: ${DESKTOP_DOWNLOADS}.`,
-        'Make an invite link here (Settings › Environments › Add › Add computer) and paste it on the app\'s first page (on a Mac the welcome tour\'s first screen, "I already have a server › Dreamshift is already on it", or File › Server › Add Server…).',
+        'Make an invite link here (Settings › Environments › Add › Add computer) and paste it on the app\'s first screen ("I already have a server › Dreamshift is already installed on my server", or File › Server › Add Server…).',
         'Connecting is your OK: the app connects the computer as yours while it is open, Settings › Your computer (⇧D) shows it. On Windows and Linux the app also asks once per chat before an agent runs something there.',
       ],
     },
@@ -511,6 +511,10 @@ export function serverAwakeState(o: { paired: boolean; computers: { platform: 'm
   if (o.computers.every((c) => !c.awake)) return { ok: false, detail: 'Update Dreamshift on your computer' };
   return { ok: false, detail: 'Needs a one-time step on your computer' };
 }
+
+/** Keep awake on a local install (the desktop app's own service): on, and this computer lets Dreamshift hold it awake
+ *  (macOS: the pmset sudoers rule; Linux: systemd-inhibit), as Settings › Your computer says. Fixed texts only. */
+export const localAwakeState = (o: { on: boolean; ready: boolean }): Detected => (!o.on ? { ok: false } : o.ready ? { ok: true, detail: 'On' } : { ok: false, detail: 'Needs a one-time step on your computer' });
 
 /** The passwords item's done text: the password managers the person's website-login vaults really come from
  *  (Dreamshift's own vaults, pwstore.ts, or 1Password, Bitwarden, KeePassXC), never "1Password" for all of them. */
