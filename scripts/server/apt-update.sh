@@ -33,7 +33,9 @@ for ((i = 1; i <= TRIES; i++)); do
     exit 0
   fi
   [ "$rc" = 0 ] && rc=100
-  if ! grep -qE "$MIRROR|$LOCK" "$err"; then
+  # A mirror or lock failure can appear beside an unrelated fatal repository error.
+  # Require every E: line to be retryable, not just one matching line.
+  if ! grep -qE "$MIRROR|$LOCK" "$err" || grep '^E:' "$err" | grep -vE "$MIRROR|$LOCK" >/dev/null; then
     cat "$err" >&2
     exit "$rc"
   fi
@@ -44,7 +46,7 @@ for ((i = 1; i <= TRIES; i++)); do
 done
 
 cat "$err" >&2
-if grep -qE "$MIRROR" "$err" && compgen -G "$LISTS/*_Packages*" >/dev/null; then
+if grep -qE "$MIRROR" "$err" && ! grep -qE "$LOCK" "$err" && compgen -G "$LISTS/*_Packages*" >/dev/null; then
   printf '  ! apt-get update still fails at a mirror: going on with the package lists from before (the next update fetches new ones)\n' >&2
   exit 0
 fi

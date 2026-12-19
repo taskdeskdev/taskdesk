@@ -28,6 +28,8 @@ IFS=, read -ra o <<< "${outcomes}"; what="\${o[$((n - 1))]:-\${o[\${#o[@]}-1]}}"
 case "$what" in
   ok) exit 0 ;;
   sync) cat "${dir}/sync.txt" >&2; exit 100 ;;
+  sync-lock) cat "${dir}/sync.txt" >&2; echo "E: Could not get lock /var/lib/apt/lists/lock" >&2; exit 100 ;;
+  mixed) cat "${dir}/sync.txt" >&2; echo "E: The repository https://example.com noble Release does not have a Release file." >&2; exit 100 ;;
   lock) echo "E: Could not get lock /var/lib/apt/lists/lock. It is held by process 42 (apt-get)" >&2; exit 100 ;;
   *) echo "E: The repository 'https://example.com noble Release' does not have a Release file." >&2; exit 100 ;;
 esac
@@ -82,4 +84,19 @@ test('any other error stops at once', () => {
   assert.equal(r.status, 100)
   assert.equal(r.calls, 1)
   assert.match(r.stderr, /does not have a Release file/)
+})
+
+test('a permanent repository error is not retried or hidden by a simultaneous mirror failure', () => {
+  const r = run('mixed')
+  assert.equal(r.status, 100, r.stderr)
+  assert.equal(r.calls, 1)
+  assert.match(r.stderr, /does not have a Release file/)
+  assert.doesNotMatch(r.stderr, /going on with the package lists from before/)
+})
+
+test('a mirror failure does not make a held lock safe to ignore', () => {
+  const r = run('sync-lock')
+  assert.equal(r.status, 100, r.stderr)
+  assert.equal(r.calls, 4)
+  assert.doesNotMatch(r.stderr, /going on with the package lists from before/)
 })
