@@ -53,9 +53,18 @@ expect "media with an unknown Host" 403 "$(code -H 'Host: evil.example' "$URL/me
 # WebSocket: an https page on the public name may connect, another site may not (101 = upgraded).
 # A fresh WebSocket handshake nonce (RFC 6455), not a secret.
 WSKEY="$(head -c 16 /dev/urandom | base64)"
-ws() { curl -s -o /dev/null -w '%{http_code}' --max-time 2 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H "Sec-WebSocket-Key: $WSKEY" -H "Origin: $1" "$URL/ws" || true; }
-expect "WebSocket from https://$HOST_NAME" 101 "$(ws "https://$HOST_NAME")"
-expect "WebSocket from another site" 000 "$(ws "https://evil.example")"
+ws() {
+  local status=0 response
+  # Caller lookup can take four seconds before the server handles the upgrade.
+  response="$(curl -s -o /dev/null -w '%{http_code}' --max-time 6 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H "Sec-WebSocket-Key: $WSKEY" "$@")" || status=$?
+  # Curl can time out after a successful upgrade. A refusal closes the connection without a response (52).
+  case "$status:$response" in
+    0:*|28:101|52:000) echo "$response" ;;
+    *) echo "$response (curl exit $status)" ;;
+  esac
+}
+expect "WebSocket from https://$HOST_NAME" 101 "$(ws -H "Origin: https://$HOST_NAME" "$URL/ws")"
+expect "WebSocket from another site" 000 "$(ws -H 'Origin: https://evil.example' "$URL/ws")"
 
 # The server browser (⇧B). Without any Chrome on this machine the service says so and these checks are skipped.
 json() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=new Function("j","return "+process.argv[1])(JSON.parse(s));console.log(v)})' "$1"; }
@@ -72,11 +81,10 @@ else
   expect "agent socket is 0600" 600 "$(stat -c %a "$DATA/browser/default.sock" 2>/dev/null || stat -f %Lp "$DATA/browser/default.sock")"
   expect "agents' browser config is 0600" 600 "$(stat -c %a "$DATA/browser/mcp-default.json" 2>/dev/null || stat -f %Lp "$DATA/browser/mcp-default.json")"
   ticket() { curl -fs -X POST -H 'x-taskdesk: 1' -H 'content-type: application/json' -d '{"profile":"default"}' "$URL/api/browser/ticket" | json 'j.ticket'; }
-  bws() { curl -s -o /dev/null -w '%{http_code}' --max-time 2 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H "Sec-WebSocket-Key: $WSKEY" "$@" || true; }
-  expect "live view without Origin" 000 "$(bws "$URL/browser/default?ticket=$(ticket)")"
-  expect "live view from another site" 000 "$(bws -H 'Origin: https://evil.example' "$URL/browser/default?ticket=$(ticket)")"
+  expect "live view without Origin" 000 "$(ws "$URL/browser/default?ticket=$(ticket)")"
+  expect "live view from another site" 000 "$(ws -H 'Origin: https://evil.example' "$URL/browser/default?ticket=$(ticket)")"
   T="$(ticket)"
-  expect "live view from the app with a ticket" 101 "$(bws -H "Origin: https://$HOST_NAME" -H "Host: $HOST_NAME" "$URL/browser/default?ticket=$T")"
+  expect "live view from the app with a ticket" 101 "$(ws -H "Origin: https://$HOST_NAME" -H "Host: $HOST_NAME" "$URL/browser/default?ticket=$T")"
   # A ticket works once; a made-up one is closed right after the upgrade (code 4401), never served.
   LV="$(cd "$ROOT" && node --input-type=module -e '
     import { WebSocket } from "ws";
